@@ -1,0 +1,94 @@
+@host = http://localhost:8090
+@tenant = contoso
+
+### Dashboard
+GET {{host}}/
+
+### Health
+GET {{host}}/actuator/health
+
+### Current limits
+GET {{host}}/api/admin/config
+
+### Single full report (cost 1)
+POST {{host}}/api/reports?priority=NORMAL&mode=REJECT&units=1
+X-Tenant-Id: {{tenant}}
+
+### Costly report (cost 5) - consumes five tokens and takes 5x longer
+POST {{host}}/api/reports?priority=NORMAL&mode=REJECT&units=5
+X-Tenant-Id: {{tenant}}
+
+### Unknown tenant -> 400
+POST {{host}}/api/reports?priority=NORMAL&mode=REJECT&units=1
+X-Tenant-Id: nobody
+
+### Missing tenant header -> 400
+POST {{host}}/api/reports?priority=NORMAL&mode=REJECT&units=1
+
+### Invalid cost -> 400
+POST {{host}}/api/reports?priority=NORMAL&mode=REJECT&units=9
+X-Tenant-Id: {{tenant}}
+
+### Low-priority request above the soft limit -> 503 priority-load-shed
+# Run several in parallel (or use the dashboard's burst control) to fill the concurrency gate.
+POST {{host}}/api/reports?priority=LOW&mode=REJECT&units=1
+X-Tenant-Id: adatum
+
+### Bounded wait -> 200, or 503 block-timeout after 1 s
+POST {{host}}/api/reports?priority=NORMAL&mode=BLOCK&units=1
+X-Tenant-Id: adatum
+
+### Defer -> 202 with job id and Location header
+POST {{host}}/api/reports?priority=HIGH&mode=DEFER&units=2
+X-Tenant-Id: adatum
+
+### Poll a deferred job (paste the jobId from the response above)
+GET {{host}}/api/jobs/REPLACE_WITH_JOB_ID
+
+### Recent deferred jobs
+GET {{host}}/api/jobs?limit=20
+
+### Degrade -> 200 with X-Degraded: true when the system is above its soft limit
+POST {{host}}/api/reports?priority=NORMAL&mode=DEGRADE&units=2
+X-Tenant-Id: adatum
+
+### Metrics
+GET {{host}}/api/metrics
+
+### Event log
+GET {{host}}/api/events?limit=30
+
+### Change system limits at runtime
+PUT {{host}}/api/admin/config
+Content-Type: application/json
+
+{
+  "maxConcurrent": 6,
+  "maxQueue": 30,
+  "softLimitPercent": 60,
+  "maxWaitMs": 800,
+  "baseWorkMs": 300,
+  "degradedWorkMs": 100
+}
+
+### Change one tenant's quota (resets its bucket)
+PUT {{host}}/api/admin/tenants/contoso
+Content-Type: application/json
+
+{
+  "capacity": 10,
+  "refillPerSecond": 5
+}
+
+### Invalid system limits -> 400
+PUT {{host}}/api/admin/config
+Content-Type: application/json
+
+{
+  "maxConcurrent": 0,
+  "maxQueue": 20,
+  "softLimitPercent": 75,
+  "maxWaitMs": 1000,
+  "baseWorkMs": 400,
+  "degradedWorkMs": 120
+}

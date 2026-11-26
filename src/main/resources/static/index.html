@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Throttling Pattern Demo</title>
+    <style>
+        :root {
+            --bg: #07110f;
+            --panel: #0d1a17;
+            --panel-2: #10221e;
+            --border: #1c3832;
+            --text: #e4f2ee;
+            --muted: #8ba8a0;
+            --accent: #2dd4bf;
+            --accent-2: #a3e635;
+            --amber: #fbbf24;
+            --orange: #fb923c;
+            --red: #f87171;
+            --green: #34d399;
+            --blue: #60a5fa;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background:
+                radial-gradient(900px 520px at 8% -10%, rgba(45, 212, 191, .15), transparent 60%),
+                radial-gradient(800px 520px at 100% 0%, rgba(163, 230, 53, .10), transparent 55%),
+                var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            line-height: 1.5;
+        }
+
+        .wrap {
+            max-width: 1480px;
+            margin: 0 auto;
+            padding: 30px 26px 46px;
+        }
+
+        .hero {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        .eyebrow {
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 7px 0 9px;
+            font-size: clamp(30px, 4vw, 43px);
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+        }
+
+        .hero p {
+            margin: 0;
+            max-width: 790px;
+            color: var(--muted);
+        }
+
+        .state {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            flex-shrink: 0;
+            margin-top: 5px;
+            padding: 9px 14px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(13, 26, 23, .8);
+            color: var(--muted);
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--amber);
+            box-shadow: 0 0 12px rgba(251, 191, 36, .6);
+        }
+
+        .state.up .dot { background: var(--green); box-shadow: 0 0 12px rgba(52, 211, 153, .7); }
+        .state.down .dot { background: var(--red); box-shadow: 0 0 12px rgba(248, 113, 113, .7); }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 380px minmax(0, 1fr);
+            gap: 20px;
+            align-items: start;
+        }
+
+        .panel {
+            background: linear-gradient(180deg, rgba(16, 34, 30, .92), rgba(13, 26, 23, .94));
+            border: 1px solid var(--border);
+            border-radius: 17px;
+            box-shadow: 0 22px 55px rgba(0, 0, 0, .32);
+        }
+
+        .controls { padding: 19px; }
+        .dashboard { display: flex; flex-direction: column; gap: 16px; }
+        .dashboard > .panel { padding: 18px; }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        h2 { margin: 0; font-size: 15.5px; }
+        h3 {
+            margin: 17px 0 9px;
+            color: #7da29a;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+
+        .muted { color: var(--muted); font-size: 11.5px; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px;
+        }
+
+        label {
+            display: block;
+            color: var(--muted);
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+
+        select, input[type="number"], input[type="text"] {
+            display: block;
+            width: 100%;
+            margin-top: 5px;
+            padding: 9px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #081511;
+            color: var(--text);
+            font: 12px/1.3 "Cascadia Code", "Fira Code", Consolas, monospace;
+            outline: none;
+        }
+
+        select:focus, input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(45, 212, 191, .12);
+        }
+
+        button {
+            border: 0;
+            border-radius: 9px;
+            cursor: pointer;
+            font: 600 12px/1.2 "Segoe UI", system-ui, sans-serif;
+            transition: transform .12s ease, filter .12s ease, border-color .12s ease;
+        }
+
+        button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+        button:active { transform: translateY(0); }
+        button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+        .primary {
+            flex: 1;
+            padding: 10px 14px;
+            background: linear-gradient(135deg, #2dd4bf, #14b8a6);
+            color: #04211c;
+        }
+
+        .secondary {
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            background: rgba(45, 212, 191, .08);
+            color: var(--text);
+        }
+
+        .ghost {
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .ghost.active {
+            border-color: rgba(251, 191, 36, .55);
+            color: var(--amber);
+        }
+
+        .button-row { display: flex; gap: 8px; margin-top: 12px; }
+
+        .burst-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 9px;
+            align-items: end;
+            margin-top: 10px;
+        }
+
+        .burst-row label { text-transform: none; font-size: 11px; }
+        .burst-row button { height: 34px; }
+
+        .hint {
+            margin: 9px 0 0;
+            color: #6b8a82;
+            font-size: 11px;
+        }
+
+        hr {
+            margin: 17px 0 0;
+            border: 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .scenario-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px;
+        }
+
+        .scenario-grid button {
+            padding: 9px 8px;
+            border: 1px solid var(--border);
+            background: rgba(8, 21, 17, .65);
+            color: var(--text);
+            text-align: left;
+            font-size: 11px;
+        }
+
+        .scenario-grid button:hover { border-color: rgba(45, 212, 191, .5); }
+
+        .scenario-grid button span {
+            display: block;
+            margin-top: 2px;
+            color: #6b8a82;
+            font-size: 9.5px;
+            font-weight: 400;
+        }
+
+        .summary {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: #081511;
+            color: var(--muted);
+            font: 11px/1.6 "Cascadia Code", "Fira Code", Consolas, monospace;
+            white-space: pre-wrap;
+        }
+
+        .hidden { display: none; }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+            gap: 10px;
+        }
+
+        .metric {
+            padding: 13px 14px;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            background: linear-gradient(180deg, rgba(16, 34, 30, .9), rgba(10, 23, 19, .9));
+        }
+
+        .metric-label {
+            color: #6b8a82;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+        }
+
+        .metric-value {
+            margin-top: 4px;
+            font-size: 23px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.02em;
+        }
+
+        .metric-sub {
+            margin-top: 1px;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .metric.good .metric-value { color: var(--green); }
+        .metric.warn .metric-value { color: var(--amber); }
+        .metric.bad .metric-value { color: var(--red); }
+        .metric.info .metric-value { color: var(--accent); }
+
+        .gauge-row { margin-bottom: 13px; }
+
+        .gauge-head {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .gauge-track {
+            height: 8px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: #081511;
+            border: 1px solid #17332d;
+        }
+
+        .gauge-fill {
+            height: 100%;
+            width: 0;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #2dd4bf, #a3e635);
+            transition: width .25s ease, background .25s ease;
+        }
+
+        .gauge-fill.hot { background: linear-gradient(90deg, #fbbf24, #f87171); }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        th {
+            padding: 6px 7px;
+            border-bottom: 1px solid var(--border);
+            color: #6b8a82;
+            font-size: 9.5px;
+            letter-spacing: .08em;
+            text-align: right;
+            text-transform: uppercase;
+        }
+
+        th:first-child, td:first-child { text-align: left; }
+
+        td {
+            padding: 6px 7px;
+            border-bottom: 1px solid rgba(28, 56, 50, .55);
+            color: var(--muted);
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        td:first-child { color: var(--text); font-weight: 600; }
+        tr:last-child td { border-bottom: 0; }
+
+        .last-response.empty, .list.empty, .events.empty {
+            padding: 24px 16px;
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            color: #526f67;
+            font-size: 12px;
+            text-align: center;
+        }
+
+        .response-head {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex-wrap: wrap;
+            margin-bottom: 7px;
+        }
+
+        .status-chip {
+            padding: 2px 9px;
+            border-radius: 999px;
+            font: 700 11px/1.6 "Cascadia Code", "Fira Code", Consolas, monospace;
+        }
+
+        .s-2xx { background: rgba(52, 211, 153, .14); color: var(--green); }
+        .s-4xx { background: rgba(251, 191, 36, .14); color: var(--amber); }
+        .s-429 { background: rgba(251, 146, 60, .16); color: var(--orange); }
+        .s-5xx { background: rgba(248, 113, 113, .15); color: var(--red); }
+
+        .chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+
+        .chip {
+            padding: 2px 7px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #081511;
+            color: var(--muted);
+            font: 10px/1.6 "Cascadia Code", "Fira Code", Consolas, monospace;
+        }
+
+        .chip.hot { border-color: rgba(251, 191, 36, .4); color: var(--amber); }
+
+        pre {
+            max-height: 240px;
+            margin: 8px 0 0;
+            padding: 11px 12px;
+            overflow: auto;
+            border: 1px solid #14302a;
+            border-radius: 8px;
+            background: #050f0c;
+            color: #c7ddd7;
+            font: 10.5px/1.55 "Cascadia Code", "Fira Code", Consolas, monospace;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .job, .event {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            border-bottom: 1px solid rgba(28, 56, 50, .5);
+            font-size: 10.5px;
+        }
+
+        .job:last-child, .event:last-child { border-bottom: 0; }
+
+        .job-id, .event-detail {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--muted);
+            font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+        }
+
+        .job-time, .event-time {
+            color: #5b7a72;
+            font: 9.5px/1.4 "Cascadia Code", "Fira Code", Consolas, monospace;
+            white-space: nowrap;
+        }
+
+        .pill {
+            padding: 1px 6px;
+            border-radius: 5px;
+            font: 700 9px/1.7 "Cascadia Code", "Fira Code", Consolas, monospace;
+            white-space: nowrap;
+        }
+
+        .p-low { background: rgba(96, 165, 250, .12); color: var(--blue); }
+        .p-normal { background: rgba(45, 212, 191, .12); color: var(--accent); }
+        .p-high { background: rgba(251, 191, 36, .14); color: var(--amber); }
+        .p-queued { background: rgba(96, 165, 250, .12); color: var(--blue); }
+        .p-running { background: rgba(251, 191, 36, .14); color: var(--amber); }
+        .p-completed { background: rgba(52, 211, 153, .14); color: var(--green); }
+        .p-failed { background: rgba(248, 113, 113, .15); color: var(--red); }
+
+        footer {
+            margin-top: 22px;
+            color: #4f6d65;
+            font-size: 11px;
+            text-align: center;
+        }
+
+        @media (max-width: 1000px) {
+            .layout { grid-template-columns: 1fr; }
+            .hero { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="hero">
+        <div>
+            <div class="eyebrow">Azure Architecture Center · Throttling pattern</div>
+            <h1>Throttling Pattern Demo</h1>
+            <p>
+                Cap resource use before the system saturates. Compare reject, block, defer, and
+                degrade strategies, watch per-tenant quotas and priority shedding, and change the
+                limits at runtime.
+            </p>
+        </div>
+        <div class="state" id="service-state">
+            <span class="dot"></span>
+            <span id="state-text">Connecting…</span>
+        </div>
+    </header>
+
+    <div class="layout">
+        <section class="panel controls">
+            <div class="panel-head">
+                <h2>Request simulator</h2>
+                <span class="muted">tenant + system limits</span>
+            </div>
+
+            <div class="form-grid">
+                <label>Tenant
+                    <select id="tenant">
+                        <option value="adatum">adatum (30 burst / 15/s)</option>
+                        <option value="fabrikam">fabrikam (20 burst / 10/s)</option>
+                        <option value="contoso" selected>contoso (6 burst / 2/s)</option>
+                    </select>
+                </label>
+                <label>Priority
+                    <select id="priority">
+                        <option value="LOW">LOW</option>
+                        <option value="NORMAL" selected>NORMAL</option>
+                        <option value="HIGH">HIGH</option>
+                    </select>
+                </label>
+                <label>Mode
+                    <select id="mode">
+                        <option value="REJECT" selected>REJECT (503)</option>
+                        <option value="BLOCK">BLOCK (bounded wait)</option>
+                        <option value="DEFER">DEFER (202 + queue)</option>
+                        <option value="DEGRADE">DEGRADE (summary)</option>
+                    </select>
+                </label>
+                <label>Cost (units)
+                    <select id="units">
+                        <option value="1" selected>1 — small</option>
+                        <option value="2">2</option>
+                        <option value="3">3 — medium</option>
+                        <option value="5">5 — large</option>
+                    </select>
+                </label>
+            </div>
+
+            <p class="hint" id="mode-help">
+                REJECT returns 429 or 503 immediately when a limit is reached.
+            </p>
+
+            <div class="button-row">
+                <button class="primary" id="send">Send request</button>
+                <button class="ghost" id="load-toggle">Start load</button>
+            </div>
+
+            <div class="burst-row">
+                <label>Burst size
+                    <input id="burst-count" type="number" min="1" max="80" value="24">
+                </label>
+                <button class="secondary" id="burst">Run burst</button>
+            </div>
+
+            <div id="burst-summary" class="summary hidden"></div>
+
+            <hr>
+            <h3>Quick scenarios</h3>
+            <div class="scenario-grid">
+                <button data-scenario="rate">Rate limit<span>contoso, reject</span></button>
+                <button data-scenario="concurrency">Concurrency<span>adatum, reject</span></button>
+                <button data-scenario="queue">Load leveling<span>adatum, defer</span></button>
+                <button data-scenario="degrade">Degradation<span>adatum, degrade</span></button>
+                <button data-scenario="priority">Priority deferral<span>low first, then high</span></button>
+                <button data-scenario="block">Bounded wait<span>block up to 1 s</span></button>
+            </div>
+
+            <hr>
+            <h3>Runtime limits</h3>
+            <div class="form-grid">
+                <label>Concurrency
+                    <input id="cfg-concurrency" type="number" min="1" max="16" value="4">
+                </label>
+                <label>Queue size
+                    <input id="cfg-queue" type="number" min="0" max="100" value="20">
+                </label>
+                <label>Soft limit %
+                    <input id="cfg-soft" type="number" min="1" max="100" value="75">
+                </label>
+                <label>Block wait ms
+                    <input id="cfg-wait" type="number" min="0" max="10000" value="1000">
+                </label>
+                <label>Base work ms
+                    <input id="cfg-work" type="number" min="50" max="5000" value="400">
+                </label>
+                <label>Degraded work ms
+                    <input id="cfg-degraded" type="number" min="10" max="2000" value="120">
+                </label>
+            </div>
+            <div class="button-row">
+                <button class="secondary" id="apply-config">Apply system limits</button>
+            </div>
+
+            <div class="form-grid" style="margin-top: 12px;">
+                <label>Tenant
+                    <select id="cfg-tenant">
+                        <option value="adatum">adatum</option>
+                        <option value="fabrikam">fabrikam</option>
+                        <option value="contoso">contoso</option>
+                    </select>
+                </label>
+                <label>Capacity
+                    <input id="cfg-capacity" type="number" min="1" max="100" value="6">
+                </label>
+                <label>Refill / second
+                    <input id="cfg-refill" type="number" min="0.1" max="100" step="0.1" value="2">
+                </label>
+                <div style="display:flex; align-items:flex-end;">
+                    <button class="secondary" id="apply-tenant" style="width:100%;">Apply quota</button>
+                </div>
+            </div>
+            <p class="hint">Runtime changes apply immediately. Updating a tenant quota resets its bucket.</p>
+        </section>
+
+        <section class="dashboard">
+            <div class="metrics-grid">
+                <div class="metric info">
+                    <div class="metric-label">In flight</div>
+                    <div class="metric-value" id="m-inflight">0 / 4</div>
+                    <div class="metric-sub">concurrency slots</div>
+                </div>
+                <div class="metric info">
+                    <div class="metric-label">Queue</div>
+                    <div class="metric-value" id="m-queue">0 / 20</div>
+                    <div class="metric-sub">deferred jobs</div>
+                </div>
+                <div class="metric good">
+                    <div class="metric-label">Accepted</div>
+                    <div class="metric-value" id="m-accepted">0</div>
+                    <div class="metric-sub">200 or 202</div>
+                </div>
+                <div class="metric bad">
+                    <div class="metric-label">Throttled</div>
+                    <div class="metric-value" id="m-rejected">0</div>
+                    <div class="metric-sub">429 or 503</div>
+                </div>
+                <div class="metric warn">
+                    <div class="metric-label">Degraded</div>
+                    <div class="metric-value" id="m-degraded">0</div>
+                    <div class="metric-sub">summary only</div>
+                </div>
+                <div class="metric info">
+                    <div class="metric-label">Deferred</div>
+                    <div class="metric-value" id="m-deferred">0</div>
+                    <div class="metric-sub">queued jobs</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Avg latency</div>
+                    <div class="metric-value" id="m-latency">0 ms</div>
+                    <div class="metric-sub" id="m-latency-sub">max 0 ms</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Live capacity</h2>
+                    <span class="muted" id="breakdown">no throttling yet</span>
+                </div>
+                <div class="gauge-row">
+                    <div class="gauge-head"><span>Concurrency</span><span id="gauge-inflight-label">0%</span></div>
+                    <div class="gauge-track"><div class="gauge-fill" id="gauge-inflight"></div></div>
+                </div>
+                <div class="gauge-row">
+                    <div class="gauge-head"><span>Deferred queue</span><span id="gauge-queue-label">0%</span></div>
+                    <div class="gauge-track"><div class="gauge-fill" id="gauge-queue"></div></div>
+                </div>
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Tenant</th>
+                        <th>Accepted</th>
+                        <th>Rejected</th>
+                        <th>Completed</th>
+                        <th>Degraded</th>
+                        <th>Deferred</th>
+                    </tr>
+                    </thead>
+                    <tbody id="tenant-table">
+                    <tr><td colspan="6" style="text-align:center;color:#526f67;">Waiting for traffic…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Last response</h2>
+                    <span class="muted" id="last-response-meta">—</span>
+                </div>
+                <div id="last-response" class="last-response empty">
+                    Send a request to see status, throttle headers, and the response body.
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Deferred jobs</h2>
+                    <span class="muted">priority queue</span>
+                </div>
+                <div id="jobs" class="list empty">No deferred jobs yet.</div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Event log</h2>
+                    <span class="muted">newest first</span>
+                </div>
+                <div id="events" class="events empty">No events yet.</div>
+            </div>
+        </section>
+    </div>
+
+    <footer>
+        Demo only · limits are in-memory and per instance · use Redis-backed counters, auth, and observability in production.
+    </footer>
+</div>
+
+<script>
+    const $ = id => document.getElementById(id);
+
+    const MODE_HELP = {
+        REJECT: 'REJECT returns 429 (tenant quota) or 503 (system capacity, queue, or priority shed) immediately.',
+        BLOCK: 'BLOCK waits up to the configured max wait for a concurrency slot, then returns 503.',
+        DEFER: 'DEFER queues the work and returns 202 with a job id. Poll /api/jobs/{id} for the result.',
+        DEGRADE: 'DEGRADE serves a short summary when the system is above its soft limit, instead of rejecting.'
+    };
+
+    const state = {
+        config: null,
+        burstRunning: false,
+        loadTimer: null,
+        loadStartedAt: 0,
+        metricsBusy: false,
+        jobsBusy: false,
+        eventsBusy: false,
+        activeJobTimer: null
+    };
+
+    async function api(path, options = {}) {
+        const response = await fetch(path, {
+            ...options,
+            headers: {
+                Accept: 'application/json',
+                ...(options.headers || {})
+            }
+        });
+        const text = await response.text();
+        let body = text;
+        try {
+            body = text ? JSON.parse(text) : null;
+        } catch (error) {
+            // Keep the raw text for non-JSON errors.
+        }
+        return { ok: response.ok, status: response.status, headers: response.headers, body };
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function statusClass(status) {
+        if (status === 0) return 's-5xx';
+        if (status === 429) return 's-429';
+        if (status >= 500) return 's-5xx';
+        if (status >= 400) return 's-4xx';
+        return 's-2xx';
+    }
+
+    function shortId(id) {
+        return id ? id.slice(0, 8) : '—';
+    }
+
+    function fmtTime(value) {
+        if (!value) return '—';
+        return new Date(value).toLocaleTimeString([], {
+            hour12: false,
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        });
+    }
+
+    function currentSettings() {
+        return {
+            tenant: $('tenant').value,
+            priority: $('priority').value,
+            mode: $('mode').value,
+            units: Number($('units').value)
+        };
+    }
+
+    function setControls({ tenant, priority, mode, units }) {
+        if (tenant) $('tenant').value = tenant;
+        if (priority) $('priority').value = priority;
+        if (mode) $('mode').value = mode;
+        if (units) $('units').value = String(units);
+        updateModeHelp();
+    }
+
+    function updateModeHelp() {
+        $('mode-help').textContent = MODE_HELP[$('mode').value] || '';
+    }
+
+    function showSummary(text) {
+        const box = $('burst-summary');
+        box.textContent = text;
+        box.classList.remove('hidden');
+    }
+
+    async function submit(settings) {
+        const started = performance.now();
+        const url = '/api/reports?priority=' + encodeURIComponent(settings.priority)
+            + '&mode=' + encodeURIComponent(settings.mode)
+            + '&units=' + encodeURIComponent(settings.units);
+        try {
+            const result = await api(url, {
+                method: 'POST',
+                headers: { 'X-Tenant-Id': settings.tenant }
+            });
+            return {
+                ...result,
+                durationMs: Math.round(performance.now() - started),
+                tenant: settings.tenant,
+                priority: settings.priority,
+                mode: settings.mode,
+                units: settings.units
+            };
+        } catch (error) {
+            return {
+                ok: false,
+                status: 0,
+                headers: new Headers(),
+                body: String(error),
+                durationMs: Math.round(performance.now() - started),
+                tenant: settings.tenant,
+                priority: settings.priority,
+                mode: settings.mode,
+                units: settings.units
+            };
+        }
+    }
+
+    function addChip(parent, text, hot) {
+        const chip = document.createElement('span');
+        chip.className = 'chip' + (hot ? ' hot' : '');
+        chip.textContent = text;
+        parent.appendChild(chip);
+    }
+
+    function renderResponse(result) {
+        const container = $('last-response');
+        container.className = 'last-response';
+        container.innerHTML = '';
+
+        const head = document.createElement('div');
+        head.className = 'response-head';
+
+        const chip = document.createElement('span');
+        chip.className = 'status-chip ' + statusClass(result.status);
+        chip.textContent = result.status === 0 ? 'ERR' : String(result.status);
+        head.appendChild(chip);
+
+        const title = document.createElement('span');
+        title.style.flex = '1';
+        title.textContent = result.tenant + ' · ' + result.priority + ' · '
+            + result.mode + ' · cost ' + result.units;
+        head.appendChild(title);
+
+        const timing = document.createElement('span');
+        timing.className = 'job-time';
+        timing.textContent = result.durationMs + ' ms';
+        head.appendChild(timing);
+
+        container.appendChild(head);
+
+        const chips = document.createElement('div');
+        chips.className = 'chip-row';
+        const headerNames = [
+            'x-throttle-reason',
+            'x-ratelimit-remaining',
+            'x-ratelimit-limit',
+            'retry-after',
+            'x-degraded',
+            'x-request-id'
+        ];
+        headerNames.forEach(name => {
+            const value = result.headers.get(name);
+            if (value) {
+                addChip(chips, name + ': ' + value,
+                    name === 'x-throttle-reason' || name === 'retry-after');
+            }
+        });
+        if (chips.childElementCount > 0) {
+            container.appendChild(chips);
+        }
+
+        const pre = document.createElement('pre');
+        pre.textContent = typeof result.body === 'string'
+            ? result.body
+            : JSON.stringify(result.body, null, 2);
+        container.appendChild(pre);
+
+        if (result.status === 202 && result.body && result.body.jobId) {
+            const note = document.createElement('div');
+            note.className = 'hint';
+            note.textContent = 'Accepted for deferred processing. Polling ' + result.body.pollUrl + '…';
+            container.appendChild(note);
+            watchJob(result.body.jobId);
+        }
+
+        $('last-response-meta').textContent = result.durationMs + ' ms';
+    }
+
+    function renderJobUpdate(job) {
+        const container = $('last-response');
+        let box = $('job-watch');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'job-watch';
+            container.appendChild(box);
+        }
+        box.innerHTML = '';
+
+        const head = document.createElement('div');
+        head.className = 'response-head';
+
+        const chip = document.createElement('span');
+        const completed = job.state === 'COMPLETED';
+        chip.className = 'status-chip ' + (completed ? 's-2xx' : 's-5xx');
+        chip.textContent = completed ? '200' : '500';
+        head.appendChild(chip);
+
+        const title = document.createElement('span');
+        title.style.flex = '1';
+        title.textContent = 'Deferred job ' + shortId(job.jobId) + ' · ' + job.state.toLowerCase();
+        head.appendChild(title);
+
+        const timing = document.createElement('span');
+        timing.className = 'job-time';
+        timing.textContent = fmtTime(job.completedAt);
+        head.appendChild(timing);
+
+        box.appendChild(head);
+
+        const pre = document.createElement('pre');
+        pre.textContent = completed
+            ? JSON.stringify(job.result, null, 2)
+            : (job.error || 'Job failed');
+        box.appendChild(pre);
+    }
+
+    function watchJob(jobId) {
+        if (state.activeJobTimer) {
+            clearInterval(state.activeJobTimer);
+        }
+        let attempts = 0;
+        state.activeJobTimer = setInterval(async () => {
+            attempts += 1;
+            try {
+                const result = await api('/api/jobs/' + encodeURIComponent(jobId));
+                if (!result.ok) {
+                    clearInterval(state.activeJobTimer);
+                    state.activeJobTimer = null;
+                    return;
+                }
+                const job = result.body;
+                if (job.state === 'COMPLETED' || job.state === 'FAILED' || attempts > 60) {
+                    clearInterval(state.activeJobTimer);
+                    state.activeJobTimer = null;
+                    renderJobUpdate(job);
+                    refreshJobs();
+                }
+            } catch (error) {
+                clearInterval(state.activeJobTimer);
+                state.activeJobTimer = null;
+            }
+        }, 600);
+    }
+
+    async function sendRequest() {
+        const result = await submit(currentSettings());
+        renderResponse(result);
+        refreshMetrics();
+        refreshJobs();
+        refreshEvents();
+    }
+
+    async function runBurst(count, overrides = {}) {
+        if (state.burstRunning) return;
+        state.burstRunning = true;
+        $('burst').disabled = true;
+
+        const settings = { ...currentSettings(), ...overrides };
+        setControls(settings);
+        showSummary('Running burst of ' + count + ' requests…');
+
+        const results = await Promise.all(
+            Array.from({ length: count }, () => submit(settings))
+        );
+
+        const counts = { 200: 0, 202: 0, 429: 0, 503: 0, other: 0 };
+        let totalLatency = 0;
+        results.forEach(result => {
+            totalLatency += result.durationMs;
+            if (result.status === 200) counts[200] += 1;
+            else if (result.status === 202) counts[202] += 1;
+            else if (result.status === 429) counts[429] += 1;
+            else if (result.status === 503) counts[503] += 1;
+            else counts.other += 1;
+        });
+
+        const avg = Math.round(totalLatency / Math.max(1, results.length));
+        showSummary(
+            'Burst ' + count + ' · ' + settings.tenant + ' / ' + settings.priority
+            + ' / ' + settings.mode + ' / cost ' + settings.units + '\n'
+            + '200 full: ' + counts[200] + '   202 deferred: ' + counts[202]
+            + '   429 quota: ' + counts[429] + '   503 capacity: ' + counts[503]
+            + '   other: ' + counts.other + '\n'
+            + 'Average client latency: ' + avg + ' ms'
+        );
+
+        state.burstRunning = false;
+        $('burst').disabled = false;
+        refreshMetrics();
+        refreshJobs();
+        refreshEvents();
+    }
+
+    async function priorityDemo() {
+        if (state.burstRunning) return;
+        state.burstRunning = true;
+        $('burst').disabled = true;
+
+        try {
+            showSummary('Submitting 10 LOW jobs, then 6 HIGH, then 4 NORMAL…');
+
+            const base = { tenant: 'adatum', mode: 'DEFER', units: 1 };
+            const results = [];
+            for (const [priority, count] of [['LOW', 10], ['HIGH', 6], ['NORMAL', 4]]) {
+                const batch = await Promise.all(Array.from({ length: count }, () =>
+                    submit({ ...base, priority })));
+                results.push(...batch);
+                await sleep(250);
+            }
+
+            const jobIds = results
+                .filter(result => result.status === 202 && result.body && result.body.jobId)
+                .map(result => result.body.jobId);
+            const throttled = results.length - jobIds.length;
+
+            showSummary(jobIds.length + ' deferred jobs queued'
+                + (throttled > 0 ? ' (' + throttled + ' throttled before queueing)' : '')
+                + '. Waiting for the priority queue to drain…');
+
+            let jobs = [];
+            const expected = jobIds.length;
+            for (let attempt = 0; attempt < 60 && expected > 0; attempt += 1) {
+                await sleep(500);
+                const result = await api('/api/jobs?limit=50');
+                const all = Array.isArray(result.body) ? result.body : [];
+                jobs = all.filter(job => jobIds.includes(job.jobId));
+                const done = jobs.filter(job =>
+                    job.state === 'COMPLETED' || job.state === 'FAILED').length;
+                if (done >= expected) break;
+            }
+
+            const completed = jobs
+                .filter(job => job.state === 'COMPLETED' && job.completedAt)
+                .sort((a, b) => new Date(a.completedAt) - new Date(b.completedAt))
+                .slice(0, 16);
+            const order = completed
+                .map(job => job.priority + '(' + shortId(job.jobId) + ')')
+                .join(' → ');
+
+            showSummary(
+                'Priority deferral: 10 LOW queued first, then 6 HIGH, then 4 NORMAL.\n'
+                + 'Completion order (first 16):\n' + (order || 'still processing…')
+            );
+        } catch (error) {
+            showSummary('Priority demo failed: ' + error);
+        } finally {
+            state.burstRunning = false;
+            $('burst').disabled = false;
+            refreshMetrics();
+            refreshJobs();
+        }
+    }
+
+    function toggleLoad() {
+        const button = $('load-toggle');
+        if (state.loadTimer) {
+            clearInterval(state.loadTimer);
+            state.loadTimer = null;
+            button.textContent = 'Start load';
+            button.classList.remove('active');
+            return;
+        }
+
+        state.loadStartedAt = Date.now();
+        button.textContent = 'Stop load';
+        button.classList.add('active');
+        state.loadTimer = setInterval(() => {
+            submit(currentSettings());
+            if (Date.now() - state.loadStartedAt > 60_000) {
+                toggleLoad();
+            }
+        }, 150);
+    }
+
+    function setServiceState(up) {
+        const element = $('service-state');
+        element.classList.toggle('up', up);
+        element.classList.toggle('down', !up);
+        $('state-text').textContent = up ? 'Service UP · :8090' : 'Service unreachable';
+    }
+
+    async function refreshMetrics() {
+        if (state.metricsBusy) return;
+        state.metricsBusy = true;
+        try {
+            const result = await api('/api/metrics');
+            if (!result.ok) {
+                setServiceState(false);
+                return;
+            }
+            const m = result.body;
+            setServiceState(true);
+
+            $('m-inflight').textContent = m.inFlight + ' / ' + m.capacity;
+            $('m-queue').textContent = m.queueDepth + ' / ' + m.queueCapacity;
+            $('m-accepted').textContent = m.accepted;
+            $('m-rejected').textContent = m.rejected;
+            $('m-degraded').textContent = m.degraded;
+            $('m-deferred').textContent = m.deferred;
+            $('m-latency').textContent = Math.round(m.averageLatencyMs) + ' ms';
+            $('m-latency-sub').textContent = 'max ' + m.maxLatencyMs + ' ms';
+
+            $('breakdown').textContent = '429: ' + m.rateLimited
+                + ' · 503 capacity: ' + m.capacityRejected
+                + ' · queue: ' + m.queueRejected
+                + ' · shed: ' + m.loadShed
+                + ' · timeout: ' + m.timeouts;
+
+            const softLimit = state.config ? state.config.system.softLimitPercent : 75;
+            const inflight = $('gauge-inflight');
+            inflight.style.width = Math.min(100, m.utilizationPercent) + '%';
+            inflight.classList.toggle('hot', m.utilizationPercent >= softLimit);
+            $('gauge-inflight-label').textContent = Math.round(m.utilizationPercent) + '%';
+
+            const queue = $('gauge-queue');
+            queue.style.width = Math.min(100, m.queueUtilizationPercent) + '%';
+            queue.classList.toggle('hot', m.queueUtilizationPercent >= softLimit);
+            $('gauge-queue-label').textContent = Math.round(m.queueUtilizationPercent) + '%';
+
+            const tbody = $('tenant-table');
+            tbody.innerHTML = '';
+            if (!m.tenants || m.tenants.length === 0) {
+                const row = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = 6;
+                cell.style.textAlign = 'center';
+                cell.style.color = '#526f67';
+                cell.textContent = 'No tenant traffic yet.';
+                row.appendChild(cell);
+                tbody.appendChild(row);
+            } else {
+                m.tenants.forEach(tenant => {
+                    const row = document.createElement('tr');
+                    [tenant.tenant, tenant.accepted, tenant.rejected,
+                        tenant.completed, tenant.degraded, tenant.deferred]
+                        .forEach(value => {
+                            const cell = document.createElement('td');
+                            cell.textContent = value;
+                            row.appendChild(cell);
+                        });
+                    tbody.appendChild(row);
+                });
+            }
+        } catch (error) {
+            setServiceState(false);
+        } finally {
+            state.metricsBusy = false;
+        }
+    }
+
+    async function refreshJobs() {
+        if (state.jobsBusy) return;
+        state.jobsBusy = true;
+        try {
+            const result = await api('/api/jobs?limit=12');
+            const list = $('jobs');
+            list.innerHTML = '';
+            if (!result.ok || !Array.isArray(result.body) || result.body.length === 0) {
+                list.className = 'list empty';
+                list.textContent = 'No deferred jobs yet.';
+                return;
+            }
+            list.className = 'list';
+            result.body.forEach(job => {
+                const row = document.createElement('div');
+                row.className = 'job';
+
+                const statePill = document.createElement('span');
+                statePill.className = 'pill p-' + job.state.toLowerCase();
+                statePill.textContent = job.state;
+                row.appendChild(statePill);
+
+                const priorityPill = document.createElement('span');
+                priorityPill.className = 'pill p-' + job.priority.toLowerCase();
+                priorityPill.textContent = job.priority;
+                row.appendChild(priorityPill);
+
+                const id = document.createElement('span');
+                id.className = 'job-id';
+                id.title = job.jobId;
+                id.textContent = job.tenant + ' · ' + shortId(job.jobId) + ' · ' + job.units + 'u';
+                row.appendChild(id);
+
+                const time = document.createElement('span');
+                time.className = 'job-time';
+                time.textContent = job.state === 'COMPLETED' || job.state === 'FAILED'
+                    ? fmtTime(job.completedAt)
+                    : fmtTime(job.submittedAt);
+                row.appendChild(time);
+
+                list.appendChild(row);
+            });
+        } catch (error) {
+            // Leave the previous list in place.
+        } finally {
+            state.jobsBusy = false;
+        }
+    }
+
+    async function refreshEvents() {
+        if (state.eventsBusy) return;
+        state.eventsBusy = true;
+        try {
+            const result = await api('/api/events?limit=18');
+            const list = $('events');
+            list.innerHTML = '';
+            if (!result.ok || !Array.isArray(result.body) || result.body.length === 0) {
+                list.className = 'events empty';
+                list.textContent = 'No events yet.';
+                return;
+            }
+            list.className = 'events';
+            result.body.forEach(event => {
+                const row = document.createElement('div');
+                row.className = 'event';
+
+                const chip = document.createElement('span');
+                chip.className = 'status-chip ' + statusClass(event.status);
+                chip.textContent = event.status;
+                row.appendChild(chip);
+
+                const detail = document.createElement('span');
+                detail.className = 'event-detail';
+                detail.textContent = event.tenant + ' · ' + event.priority + ' · '
+                    + event.mode + ' · ' + event.outcome + ' — ' + event.detail;
+                detail.title = detail.textContent;
+                row.appendChild(detail);
+
+                const time = document.createElement('span');
+                time.className = 'event-time';
+                time.textContent = fmtTime(event.at);
+                row.appendChild(time);
+
+                list.appendChild(row);
+            });
+        } catch (error) {
+            // Leave the previous list in place.
+        } finally {
+            state.eventsBusy = false;
+        }
+    }
+
+    function applyConfigToForm(config) {
+        state.config = config;
+        $('cfg-concurrency').value = config.system.maxConcurrent;
+        $('cfg-queue').value = config.system.maxQueue;
+        $('cfg-soft').value = config.system.softLimitPercent;
+        $('cfg-wait').value = config.system.maxWaitMs;
+        $('cfg-work').value = config.system.baseWorkMs;
+        $('cfg-degraded').value = config.system.degradedWorkMs;
+        updateTenantConfigInputs();
+    }
+
+    function populateTenantSelects(tenants) {
+        const names = Object.keys(tenants).sort();
+
+        const tenantSelect = $('tenant');
+        const selectedTenant = tenantSelect.value;
+        tenantSelect.innerHTML = '';
+        names.forEach(name => {
+            const option = document.createElement('option');
+            option.value = name;
+            const limit = tenants[name];
+            option.textContent = name + ' (' + limit.capacity + ' burst / '
+                + limit.refillPerSecond + '/s)';
+            tenantSelect.appendChild(option);
+        });
+        tenantSelect.value = tenants[selectedTenant] ? selectedTenant : names[0];
+
+        const adminSelect = $('cfg-tenant');
+        const selectedAdmin = adminSelect.value;
+        adminSelect.innerHTML = '';
+        names.forEach(name => {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            adminSelect.appendChild(option);
+        });
+        adminSelect.value = tenants[selectedAdmin] ? selectedAdmin : names[0];
+    }
+
+    function updateTenantConfigInputs() {
+        if (!state.config) return;
+        const tenant = $('cfg-tenant').value;
+        const limit = state.config.tenants[tenant];
+        if (limit) {
+            $('cfg-capacity').value = limit.capacity;
+            $('cfg-refill').value = limit.refillPerSecond;
+        }
+    }
+
+    async function loadConfig() {
+        try {
+            const result = await api('/api/admin/config');
+            if (!result.ok) {
+                setServiceState(false);
+                return;
+            }
+            populateTenantSelects(result.body.tenants);
+            applyConfigToForm(result.body);
+            setServiceState(true);
+        } catch (error) {
+            setServiceState(false);
+        }
+    }
+
+    async function applyConfig() {
+        const payload = {
+            maxConcurrent: Number($('cfg-concurrency').value),
+            maxQueue: Number($('cfg-queue').value),
+            softLimitPercent: Number($('cfg-soft').value),
+            maxWaitMs: Number($('cfg-wait').value),
+            baseWorkMs: Number($('cfg-work').value),
+            degradedWorkMs: Number($('cfg-degraded').value)
+        };
+        const result = await api('/api/admin/config', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (result.ok) {
+            applyConfigToForm(result.body);
+            showSummary('System limits applied at runtime:\n'
+                + 'concurrency=' + payload.maxConcurrent
+                + ', queue=' + payload.maxQueue
+                + ', softLimit=' + payload.softLimitPercent + '%'
+                + ', wait=' + payload.maxWaitMs + 'ms'
+                + ', work=' + payload.baseWorkMs + 'ms'
+                + ', degraded=' + payload.degradedWorkMs + 'ms');
+            refreshMetrics();
+        } else {
+            showSummary('Could not apply system limits: ' + JSON.stringify(result.body));
+        }
+    }
+
+    async function applyTenant() {
+        const tenant = $('cfg-tenant').value;
+        const payload = {
+            capacity: Number($('cfg-capacity').value),
+            refillPerSecond: Number($('cfg-refill').value)
+        };
+        const result = await api('/api/admin/tenants/' + encodeURIComponent(tenant), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (result.ok) {
+            applyConfigToForm(result.body);
+            showSummary('Quota applied for ' + tenant + ': capacity=' + payload.capacity
+                + ', refill=' + payload.refillPerSecond + '/s. The bucket was reset.');
+            refreshMetrics();
+        } else {
+            showSummary('Could not apply tenant quota: ' + JSON.stringify(result.body));
+        }
+    }
+
+    const scenarios = {
+        rate: () => {
+            setControls({ tenant: 'contoso', priority: 'NORMAL', mode: 'REJECT', units: 1 });
+            runBurst(24);
+        },
+        concurrency: () => {
+            setControls({ tenant: 'adatum', priority: 'NORMAL', mode: 'REJECT', units: 1 });
+            runBurst(30);
+        },
+        queue: () => {
+            setControls({ tenant: 'adatum', priority: 'NORMAL', mode: 'DEFER', units: 1 });
+            runBurst(30);
+        },
+        degrade: () => {
+            setControls({ tenant: 'adatum', priority: 'NORMAL', mode: 'DEGRADE', units: 2 });
+            runBurst(24);
+        },
+        priority: () => {
+            setControls({ tenant: 'adatum', priority: 'NORMAL', mode: 'DEFER', units: 1 });
+            priorityDemo();
+        },
+        block: () => {
+            setControls({ tenant: 'adatum', priority: 'NORMAL', mode: 'BLOCK', units: 1 });
+            runBurst(20);
+        }
+    };
+
+    function init() {
+        $('send').addEventListener('click', sendRequest);
+        $('burst').addEventListener('click', () => runBurst(Number($('burst-count').value)));
+        $('load-toggle').addEventListener('click', toggleLoad);
+        $('apply-config').addEventListener('click', applyConfig);
+        $('apply-tenant').addEventListener('click', applyTenant);
+        $('cfg-tenant').addEventListener('change', updateTenantConfigInputs);
+        $('mode').addEventListener('change', updateModeHelp);
+
+        document.querySelectorAll('[data-scenario]').forEach(button => {
+            button.addEventListener('click', () => {
+                const scenario = scenarios[button.dataset.scenario];
+                if (scenario) scenario();
+            });
+        });
+
+        updateModeHelp();
+        loadConfig();
+        refreshMetrics();
+        refreshJobs();
+        refreshEvents();
+
+        setInterval(refreshMetrics, 800);
+        setInterval(refreshJobs, 1200);
+        setInterval(refreshEvents, 1500);
+    }
+
+    init();
+</script>
+</body>
+</html>

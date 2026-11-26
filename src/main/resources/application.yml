@@ -1,0 +1,37 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: throttling-pattern-demo
+
+throttling:
+  max-concurrent: 4
+  max-queue: 20
+  soft-limit-percent: 75
+  max-wait-ms: 1000
+  base-work-ms: 400
+  degraded-work-ms: 120
+  tenants:
+    adatum:
+      capacity: 30
+      refill-per-second: 15
+    fabrikam:
+      capacity: 20
+      refill-per-second: 10
+    contoso:
+      capacity: 6
+      refill-per-second: 2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.example.throttlingdemo: INFO
